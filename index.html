@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>비밀 미션</title>
+<style>
+:root{--bg:#f6efe4;--ink:#2b2420;--sub:#7a6c62;--card:#fffaf2;--accent:#c8553d;--line:#e4d8c6}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;-webkit-text-size-adjust:100%;word-break:keep-all}
+main{max-width:480px;min-height:100%;margin:0 auto;padding:36px 20px calc(36px + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+section{display:flex;flex-direction:column}
+section.center{flex:1;justify-content:center;text-align:center}
+[hidden]{display:none!important}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--accent);margin-bottom:8px}
+h1{font-size:28px;line-height:1.25;letter-spacing:-.02em;margin-bottom:12px}
+.lead{color:var(--sub);font-size:15px;margin-bottom:24px}
+.big{font-size:56px;margin-bottom:16px}
+button{font:inherit;border:0;border-radius:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.primary{width:100%;padding:16px;background:var(--accent);color:#fff;font-weight:700;font-size:17px;margin-top:12px}
+.ghost{width:100%;padding:14px;background:transparent;border:1.5px dashed #cdbfa9;color:var(--sub);font-weight:600}
+.textbtn{background:none;color:var(--sub);font-size:14px;text-decoration:underline;padding:12px;margin-top:8px;align-self:center}
+.row{display:flex;gap:8px;margin-bottom:8px}
+.row input{flex:1;min-width:0;padding:14px 16px;font:inherit;font-size:16px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}
+.row input:focus{outline:none;border-color:var(--accent)}
+.del{width:48px;background:transparent;color:var(--sub);font-size:22px}
+ul{list-style:none;margin-bottom:16px}
+#linkList li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;margin-bottom:8px}
+#linkList .name{font-weight:700;font-size:17px}
+.share{padding:10px 16px;background:var(--ink);color:#fff;font-weight:600;font-size:15px;white-space:nowrap}
+.share.done{background:transparent;color:var(--sub);border:1.5px solid var(--line)}
+#resultList li{padding:14px 16px;background:var(--card);border-radius:14px;margin-bottom:8px}
+#resultList strong{display:block;color:var(--accent);font-size:14px;margin-bottom:2px}
+.card{background:var(--ink);color:#fdf6ea;border-radius:24px;padding:40px 24px;margin:8px 0 24px;box-shadow:0 12px 32px rgba(43,36,32,.25)}
+.card .who{font-size:14px;color:#e0b99a;font-weight:600;margin-bottom:14px}
+.card .what{font-size:24px;font-weight:700;line-height:1.45;letter-spacing:-.01em}
+.note{font-size:14px;color:var(--sub);margin-bottom:8px}
+</style>
+</head>
+<body>
+<main>
+
+  <!-- 호스트: 이름 입력 -->
+  <section id="setup" hidden>
+    <p class="eyebrow">집들이 비밀 미션</p>
+    <h1>미션 배정하기</h1>
+    <p class="lead">참가자 이름을 적고 배정하면 한 사람에 하나씩, 겹치지 않게 미션이 정해져요. 미션 내용은 이 화면에 보이지 않아요.</p>
+    <div id="names"></div>
+    <button type="button" class="ghost" id="addName">+ 인원 추가</button>
+    <button type="button" class="primary" id="assign">배정하기</button>
+  </section>
+
+  <!-- 호스트: 링크 보내기 -->
+  <section id="links" hidden>
+    <p class="eyebrow">배정 완료</p>
+    <h1>링크 보내기</h1>
+    <p class="lead">각자에게 본인 링크만 1:1 채팅으로 보내 주세요. 내 링크는 '나와의 채팅'으로 보내면 돼요.</p>
+    <ul id="linkList"></ul>
+    <button type="button" class="ghost" id="reveal">집들이 끝! 결과 공개하기</button>
+    <ul id="resultList" hidden style="margin-top:16px"></ul>
+    <button type="button" class="textbtn" id="reset">처음부터 다시 배정</button>
+  </section>
+
+  <!-- 참가자: 표지 -->
+  <section id="cover" class="center" hidden>
+    <div class="big">🤫</div>
+    <p class="eyebrow">비밀 미션 도착</p>
+    <h1><span id="coverName"></span>님의<br>비밀 미션</h1>
+    <p class="lead">주변에 아무도 없는지 확인한 뒤 열어 주세요.</p>
+    <button type="button" class="primary" id="open">미션 확인하기</button>
+  </section>
+
+  <!-- 참가자: 미션 카드 -->
+  <section id="mission" class="center" hidden>
+    <div class="card">
+      <p class="who"><span id="missionName"></span>님의 미션</p>
+      <p class="what" id="missionText"></p>
+    </div>
+    <p class="note">들키지 않게 수행해 주세요.<br>이 링크를 다시 열면 미션을 또 볼 수 있어요.</p>
+    <button type="button" class="primary" id="hide">가리기</button>
+  </section>
+
+  <!-- 잘못된 링크 -->
+  <section id="invalid" class="center" hidden>
+    <div class="big">🧐</div>
+    <h1>링크가 올바르지 않아요</h1>
+    <p class="lead">받은 링크를 끝까지 정확히 눌렀는지 확인하거나, 링크를 다시 보내 달라고 해 주세요.</p>
+  </section>
+
+</main>
+
+<script>
+// 링크를 보낸 뒤에는 이 목록의 순서를 바꾸거나 항목을 지우지 마세요. (문구 수정은 괜찮아요)
+const MISSIONS = [
+  '서로 다른 3명에게 각각 다른 칭찬을 진심으로 하기',
+  '3명에게서 "고마워"라는 말을 듣기',
+  '누군가에게서 "다음에 같이 ○○ 하자"는 약속을 받아내기',
+  '다른 사람 말에 "오, 진짜?" 하고 크게 맞장구를 5번 치기',
+  '서로 다른 3명을 소리 내어 웃게 만들기',
+  '누군가에게 예전에 고마웠던 일을 구체적으로 하나 꺼내서 감사 전하기',
+  '누군가가 한 일(요리, 준비, 선물 등)을 모두 앞에서 자랑해 주기',
+  '서로 다른 3명과 자연스럽게 하이파이브하기',
+  '누군가의 어깨를 30초 이상 주물러 주기',
+  '3명에게 음료나 음식을 한 번씩 챙겨 주기',
+  '누군가에게 음식을 한 입 직접 먹여 주기',
+  '서로 다른 2명과 손하트를 함께 만들기',
+  '핑계를 만들어 누군가와 가위바위보를 3판 하기',
+  '한 사람을 정해서 그 사람의 행동을 들키지 않고 5번 따라 하기',
+  '서로 다른 3명과 따로 잔을 부딪치며 "짠" 하기',
+  '모두가 함께 건배하도록 유도하고 건배사를 직접 하기',
+  '단체 사진을 찍자고 제안해서 실제로 찍기',
+  '이유를 만들어서 모두가 박수를 치게 하기',
+  '전원이 참여하는 게임(끝말잇기, 초성 게임 등)을 제안해서 한 판 하기',
+  '새해 덕담을 한마디씩 돌아가며 하자고 제안해서 실제로 하기'
+];
+
+const DEFAULT_PEOPLE = 6;
+const STORE_KEY = 'secret-mission-v1';
+const KEY = [0x5a, 0x13, 0xc7, 0x2e, 0x91, 0x6b, 0x3d, 0xf4];
+const SCREENS = ['setup', 'links', 'cover', 'mission', 'invalid'];
+const $ = id => document.getElementById(id);
+
+let state = null; // 호스트 화면: { people: [{ name, token, sent }] }
+let mine = null;  // 참가자 화면: { idx, name }
+
+function show(id) {
+  SCREENS.forEach(s => { $(s).hidden = s !== id; });
+  window.scrollTo(0, 0);
+}
+
+/* ---------- 저장 (호스트 폰에 배정 결과 보관) ---------- */
+function load() { try { return JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { return null; } }
+function save(d) { try { localStorage.setItem(STORE_KEY, JSON.stringify(d)); } catch (e) {} }
+function clearStore() { try { localStorage.removeItem(STORE_KEY); } catch (e) {} }
+
+/* ---------- 무작위 섞기 ---------- */
+function rand(n) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = rand(i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/* ---------- 링크 암호화 (미션 번호 + 이름) ---------- */
+function encodeToken(idx, name) {
+  const body = new TextEncoder().encode(idx + '|' + name);
+  const salt = crypto.getRandomValues(new Uint8Array(1))[0];
+  let bin = String.fromCharCode(salt);
+  for (let i = 0; i < body.length; i++) bin += String.fromCharCode(body[i] ^ KEY[i % KEY.length] ^ salt);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodeToken(token) {
+  try {
+    let s = token.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    const bin = atob(s);
+    const salt = bin.charCodeAt(0);
+    const body = new Uint8Array(bin.length - 1);
+    for (let i = 0; i < body.length; i++) body[i] = bin.charCodeAt(i + 1) ^ KEY[i % KEY.length] ^ salt;
+    const str = new TextDecoder('utf-8', { fatal: true }).decode(body);
+    const sep = str.indexOf('|');
+    if (sep < 1) return null;
+    const idx = Number(str.slice(0, sep));
+    const name = str.slice(sep + 1);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= MISSIONS.length || !name) return null;
+    return { idx, name };
+  } catch (e) { return null; }
+}
+function linkFor(token) { return location.href.split(/[?#]/)[0] + '#m=' + token; }
+function getToken() {
+  const h = location.hash.match(/[#&]m=([\w-]+)/);
+  if (h) return h[1];
+  return new URLSearchParams(location.search).get('m');
+}
+
+/* ---------- 호스트: 이름 입력 ---------- */
+function addNameRow() {
+  const row = document.createElement('div');
+  row.className = 'row';
+  const input = document.createElement('input');
+  input.type = 'text'; input.placeholder = '이름'; input.maxLength = 10; input.autocomplete = 'off';
+  const del = document.createElement('button');
+  del.type = 'button'; del.className = 'del'; del.textContent = '×'; del.setAttribute('aria-label', '삭제');
+  del.onclick = () => { if ($('names').children.length > 2) row.remove(); };
+  row.append(input, del);
+  $('names').append(row);
+}
+$('addName').onclick = () => {
+  if ($('names').children.length >= MISSIONS.length) return alert('미션 수보다 많은 인원은 추가할 수 없어요.');
+  addNameRow();
+};
+$('assign').onclick = () => {
+  const names = [...document.querySelectorAll('#names input')].map(i => i.value.trim()).filter(Boolean);
+  if (names.length < 2) return alert('이름을 2명 이상 입력해 주세요.');
+  if (new Set(names).size !== names.length) return alert('같은 이름이 있어요. 구분되게 적어 주세요.');
+  const picked = shuffle(MISSIONS.map((_, i) => i)).slice(0, names.length);
+  state = { people: names.map((name, i) => ({ name, token: encodeToken(picked[i], name), sent: false })) };
+  save(state);
+  renderLinks();
+};
+
+/* ---------- 호스트: 링크 보내기 ---------- */
+function renderLinks() {
+  const ul = $('linkList');
+  ul.textContent = '';
+  state.people.forEach(p => {
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    name.className = 'name'; name.textContent = p.name;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'share' + (p.sent ? ' done' : '');
+    btn.textContent = p.sent ? '보냄 ✓' : '링크 보내기';
+    btn.onclick = async () => {
+      if (await shareLink(p)) {
+        p.sent = true; save(state);
+        btn.textContent = '보냄 ✓'; btn.classList.add('done');
+      }
+    };
+    li.append(name, btn);
+    ul.append(li);
+  });
+  $('resultList').hidden = true;
+  show('links');
+}
+async function shareLink(p) {
+  const url = linkFor(p.token);
+  const text = p.name + '님의 비밀 미션이 도착했어요 🤫 혼자 있을 때 열어 보세요.';
+  if (navigator.share) {
+    try { await navigator.share({ text, url }); return true; }
+    catch (e) { if (e.name === 'AbortError') return false; }
+  }
+  try {
+    await navigator.clipboard.writeText(text + '\n' + url);
+    alert(p.name + '님 링크를 복사했어요. 1:1 채팅에 붙여 넣어 주세요.');
+  } catch (e) {
+    window.prompt('아래 링크를 복사해서 ' + p.name + '님에게 보내 주세요.', url);
+  }
+  return true;
+}
+$('reveal').onclick = () => {
+  if (!confirm('모든 사람의 미션이 이 화면에 공개돼요. 집들이가 끝났나요?')) return;
+  const ul = $('resultList');
+  ul.textContent = '';
+  state.people.forEach(p => {
+    const d = decodeToken(p.token);
+    const li = document.createElement('li');
+    const who = document.createElement('strong'); who.textContent = p.name;
+    const what = document.createElement('span'); what.textContent = d ? MISSIONS[d.idx] : '?';
+    li.append(who, what);
+    ul.append(li);
+  });
+  ul.hidden = false;
+};
+$('reset').onclick = () => {
+  if (!confirm('다시 배정하면 모든 사람에게 새 링크를 보내야 해요. 이미 보낸 링크도 계속 열려서 미션이 겹칠 수 있어요. 정말 다시 할까요?')) return;
+  state = null;
+  clearStore();
+  show('setup');
+};
+
+/* ---------- 참가자: 미션 확인 ---------- */
+$('open').onclick = () => {
+  if (!mine) return;
+  $('missionText').textContent = MISSIONS[mine.idx];
+  show('mission');
+};
+function hideMission() {
+  if (!$('mission').hidden) {
+    $('missionText').textContent = '';
+    show('cover');
+  }
+}
+$('hide').onclick = hideMission;
+document.addEventListener('visibilitychange', () => { if (document.hidden) hideMission(); });
+window.addEventListener('pagehide', hideMission);
+
+/* ---------- 시작 ---------- */
+function route() {
+  const token = getToken();
+  if (token === null) {
+    state = load();
+    if (state && Array.isArray(state.people)) renderLinks(); else show('setup');
+    return;
+  }
+  mine = decodeToken(token);
+  if (!mine) return show('invalid');
+  $('coverName').textContent = mine.name;
+  $('missionName').textContent = mine.name;
+  show('cover');
+}
+for (let i = 0; i < DEFAULT_PEOPLE; i++) addNameRow();
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
