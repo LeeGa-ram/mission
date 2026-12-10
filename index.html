@@ -31,11 +31,16 @@ ul{list-style:none;margin-bottom:16px}
 #linkList .name{font-weight:700;font-size:17px}
 .share{padding:10px 16px;background:var(--ink);color:#fff;font-weight:600;font-size:15px;white-space:nowrap}
 .share.done{background:transparent;color:var(--sub);border:1.5px solid var(--line)}
-#resultList li{padding:14px 16px;background:var(--card);border-radius:14px;margin-bottom:8px}
-#resultList strong{display:block;color:var(--accent);font-size:14px;margin-bottom:2px}
+#resultList li,#targetList li{padding:14px 16px;background:var(--card);border-radius:14px;margin-bottom:8px;text-align:left}
+#resultList strong,#targetList strong{display:block;color:var(--accent);font-size:14px;margin-bottom:2px}
+#resultList li.mafia{background:var(--ink);color:#fdf6ea}
+#resultList li.mafia strong{color:#e0b99a}
 .card{background:var(--ink);color:#fdf6ea;border-radius:24px;padding:40px 24px;margin:8px 0 24px;box-shadow:0 12px 32px rgba(43,36,32,.25)}
 .card .who{font-size:14px;color:#e0b99a;font-weight:600;margin-bottom:14px}
 .card .what{font-size:24px;font-weight:700;line-height:1.45;letter-spacing:-.01em}
+.card.mafia{background:var(--accent);box-shadow:0 12px 32px rgba(200,85,61,.35)}
+.card.mafia .who{color:#ffe3d6}
+.listTitle{font-size:14px;font-weight:700;color:var(--sub);text-align:left;margin-bottom:8px}
 .note{font-size:14px;color:var(--sub);margin-bottom:8px}
 </style>
 </head>
@@ -46,7 +51,7 @@ ul{list-style:none;margin-bottom:16px}
   <section id="setup" hidden>
     <p class="eyebrow">집들이 비밀 미션</p>
     <h1>미션 배정하기</h1>
-    <p class="lead">참가자 이름을 적고 배정하면 한 사람에 하나씩, 겹치지 않게 미션이 정해져요. 미션 내용은 이 화면에 보이지 않아요.</p>
+    <p class="lead">참가자 이름을 적고 배정하면 한 명은 무작위로 마피아가 되고, 나머지는 한 사람에 하나씩 겹치지 않게 미션이 정해져요. 마피아는 모두의 미션을 알고 몰래 방해해요. 누가 마피아인지, 미션이 무엇인지는 이 화면에 보이지 않아요.</p>
     <div id="names"></div>
     <button type="button" class="ghost" id="addName">+ 인원 추가</button>
     <button type="button" class="primary" id="assign">배정하기</button>
@@ -56,14 +61,14 @@ ul{list-style:none;margin-bottom:16px}
   <section id="links" hidden>
     <p class="eyebrow">배정 완료</p>
     <h1>링크 보내기</h1>
-    <p class="lead">각자에게 본인 링크만 1:1 채팅으로 보내 주세요. 내 링크는 '나와의 채팅'으로 보내면 돼요.</p>
+    <p class="lead">각자에게 본인 링크만 1:1 채팅으로 보내 주세요. 내 링크는 '나와의 채팅'으로 보내면 돼요. 이 중 한 명은 마피아예요.</p>
     <ul id="linkList"></ul>
-    <button type="button" class="ghost" id="reveal">집들이 끝! 결과 공개하기</button>
+    <button type="button" class="ghost" id="reveal">집들이 끝! 마피아와 미션 공개하기</button>
     <ul id="resultList" hidden style="margin-top:16px"></ul>
     <button type="button" class="textbtn" id="reset">처음부터 다시 배정</button>
   </section>
 
-  <!-- 참가자: 표지 -->
+  <!-- 참가자: 표지 (마피아도 같은 화면) -->
   <section id="cover" class="center" hidden>
     <div class="big">🤫</div>
     <p class="eyebrow">비밀 미션 도착</p>
@@ -72,13 +77,18 @@ ul{list-style:none;margin-bottom:16px}
     <button type="button" class="primary" id="open">미션 확인하기</button>
   </section>
 
-  <!-- 참가자: 미션 카드 -->
+  <!-- 참가자: 미션 카드 / 마피아 카드 -->
   <section id="mission" class="center" hidden>
-    <div class="card">
-      <p class="who"><span id="missionName"></span>님의 미션</p>
+    <div class="card" id="card">
+      <p class="who" id="missionWho"></p>
       <p class="what" id="missionText"></p>
     </div>
-    <p class="note">들키지 않게 수행해 주세요.<br>이 링크를 다시 열면 미션을 또 볼 수 있어요.</p>
+    <div id="targets" hidden>
+      <p class="listTitle">방해해야 할 가족들의 미션</p>
+      <ul id="targetList"></ul>
+    </div>
+    <p class="note" id="noteCitizen">들키지 않게 수행해 주세요.<br>우리 중 한 명은 모두의 미션을 아는 마피아예요. 방해를 조심하세요!<br>이 링크를 다시 열면 미션을 또 볼 수 있어요.</p>
+    <p class="note" id="noteMafia" hidden>정체를 들키지 않게, 자연스럽게 방해해 주세요.<br>이 링크를 다시 열면 목록을 또 볼 수 있어요.</p>
     <button type="button" class="primary" id="hide">가리기</button>
   </section>
 
@@ -117,13 +127,15 @@ const MISSIONS = [
 ];
 
 const DEFAULT_PEOPLE = 6;
-const STORE_KEY = 'secret-mission-v1';
+const MIN_PEOPLE = 3;                     // 마피아 1명 + 미션 수행자 2명
+const MAX_PEOPLE = MISSIONS.length + 1;   // 마피아는 미션을 받지 않아요
+const STORE_KEY = 'secret-mission-v2';
 const KEY = [0x5a, 0x13, 0xc7, 0x2e, 0x91, 0x6b, 0x3d, 0xf4];
 const SCREENS = ['setup', 'links', 'cover', 'mission', 'invalid'];
 const $ = id => document.getElementById(id);
 
 let state = null; // 호스트 화면: { people: [{ name, token, sent }] }
-let mine = null;  // 참가자 화면: { idx, name }
+let mine = null;  // 참가자 화면: { role: 'citizen', name, idx } 또는 { role: 'mafia', name, targets: [{ name, idx }] }
 
 function show(id) {
   SCREENS.forEach(s => { $(s).hidden = s !== id; });
@@ -145,14 +157,27 @@ function shuffle(arr) {
   return arr;
 }
 
-/* ---------- 링크 암호화 (미션 번호 + 이름) ---------- */
-function encodeToken(idx, name) {
-  const body = new TextEncoder().encode(idx + '|' + name);
+/* ---------- 링크 암호화 ----------
+   미션 수행자: ['c', 이름, 미션 번호, 채움]
+   마피아:      ['m', 이름, [[이름, 미션 번호], ...], 채움]
+   '채움'은 모든 링크의 길이를 똑같이 맞춰서, 링크 길이로 마피아를 알아챌 수 없게 해요. */
+const PAD_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+function byteLen(payload) { return new TextEncoder().encode(JSON.stringify(payload)).length; }
+function padTo(payload, size) {
+  let fill = '';
+  for (let n = size - byteLen(payload); n > 0; n--) fill += PAD_CHARS[rand(PAD_CHARS.length)];
+  payload[payload.length - 1] = fill;
+  return payload;
+}
+function encodeToken(payload) {
+  const body = new TextEncoder().encode(JSON.stringify(payload));
   const salt = crypto.getRandomValues(new Uint8Array(1))[0];
   let bin = String.fromCharCode(salt);
   for (let i = 0; i < body.length; i++) bin += String.fromCharCode(body[i] ^ KEY[i % KEY.length] ^ salt);
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+function validIdx(i) { return Number.isInteger(i) && i >= 0 && i < MISSIONS.length; }
+function validName(n) { return typeof n === 'string' && n.length > 0; }
 function decodeToken(token) {
   try {
     let s = token.replace(/-/g, '+').replace(/_/g, '/');
@@ -162,12 +187,32 @@ function decodeToken(token) {
     const body = new Uint8Array(bin.length - 1);
     for (let i = 0; i < body.length; i++) body[i] = bin.charCodeAt(i + 1) ^ KEY[i % KEY.length] ^ salt;
     const str = new TextDecoder('utf-8', { fatal: true }).decode(body);
+
+    if (str[0] === '[') {
+      const p = JSON.parse(str);
+      if (!Array.isArray(p) || !validName(p[1])) return null;
+      if (p[0] === 'c') {
+        return validIdx(p[2]) ? { role: 'citizen', name: p[1], idx: p[2] } : null;
+      }
+      if (p[0] === 'm') {
+        if (!Array.isArray(p[2]) || !p[2].length) return null;
+        const targets = [];
+        for (const t of p[2]) {
+          if (!Array.isArray(t) || !validName(t[0]) || !validIdx(t[1])) return null;
+          targets.push({ name: t[0], idx: t[1] });
+        }
+        return { role: 'mafia', name: p[1], targets };
+      }
+      return null;
+    }
+
+    // 예전 형식 링크 (미션 번호|이름)
     const sep = str.indexOf('|');
     if (sep < 1) return null;
     const idx = Number(str.slice(0, sep));
     const name = str.slice(sep + 1);
-    if (!Number.isInteger(idx) || idx < 0 || idx >= MISSIONS.length || !name) return null;
-    return { idx, name };
+    if (!validIdx(idx) || !name) return null;
+    return { role: 'citizen', name, idx };
   } catch (e) { return null; }
 }
 function linkFor(token) { return location.href.split(/[?#]/)[0] + '#m=' + token; }
@@ -185,20 +230,29 @@ function addNameRow() {
   input.type = 'text'; input.placeholder = '이름'; input.maxLength = 10; input.autocomplete = 'off';
   const del = document.createElement('button');
   del.type = 'button'; del.className = 'del'; del.textContent = '×'; del.setAttribute('aria-label', '삭제');
-  del.onclick = () => { if ($('names').children.length > 2) row.remove(); };
+  del.onclick = () => { if ($('names').children.length > MIN_PEOPLE) row.remove(); };
   row.append(input, del);
   $('names').append(row);
 }
 $('addName').onclick = () => {
-  if ($('names').children.length >= MISSIONS.length) return alert('미션 수보다 많은 인원은 추가할 수 없어요.');
+  if ($('names').children.length >= MAX_PEOPLE) return alert('준비된 미션 수보다 많은 인원은 추가할 수 없어요.');
   addNameRow();
 };
 $('assign').onclick = () => {
   const names = [...document.querySelectorAll('#names input')].map(i => i.value.trim()).filter(Boolean);
-  if (names.length < 2) return alert('이름을 2명 이상 입력해 주세요.');
+  if (names.length < MIN_PEOPLE) return alert('마피아 1명을 포함해 이름을 ' + MIN_PEOPLE + '명 이상 입력해 주세요.');
   if (new Set(names).size !== names.length) return alert('같은 이름이 있어요. 구분되게 적어 주세요.');
-  const picked = shuffle(MISSIONS.map((_, i) => i)).slice(0, names.length);
-  state = { people: names.map((name, i) => ({ name, token: encodeToken(picked[i], name), sent: false })) };
+
+  // 1명은 마피아, 나머지는 겹치지 않는 미션
+  const mafiaAt = rand(names.length);
+  const picked = shuffle(MISSIONS.map((_, i) => i));
+  let k = 0;
+  const roles = names.map((name, i) => i === mafiaAt ? { name, mafia: true } : { name, idx: picked[k++] });
+  const targets = roles.filter(r => !r.mafia).map(r => [r.name, r.idx]);
+  const payloads = roles.map(r => r.mafia ? ['m', r.name, targets, ''] : ['c', r.name, r.idx, '']);
+  const size = Math.max(...payloads.map(byteLen));
+
+  state = { people: roles.map((r, i) => ({ name: r.name, token: encodeToken(padTo(payloads[i], size)), sent: false })) };
   save(state);
   renderLinks();
 };
@@ -243,21 +297,30 @@ async function shareLink(p) {
   return true;
 }
 $('reveal').onclick = () => {
-  if (!confirm('모든 사람의 미션이 이 화면에 공개돼요. 집들이가 끝났나요?')) return;
+  if (!confirm('마피아가 누구인지와 모든 사람의 미션이 이 화면에 공개돼요. 마피아 투표까지 마쳤나요?')) return;
   const ul = $('resultList');
   ul.textContent = '';
-  state.people.forEach(p => {
-    const d = decodeToken(p.token);
+  const rows = state.people.map(p => ({ name: p.name, d: decodeToken(p.token) }));
+  rows.sort((a, b) => (b.d && b.d.role === 'mafia') - (a.d && a.d.role === 'mafia')); // 마피아를 맨 위로
+  rows.forEach(({ name, d }) => {
     const li = document.createElement('li');
-    const who = document.createElement('strong'); who.textContent = p.name;
-    const what = document.createElement('span'); what.textContent = d ? MISSIONS[d.idx] : '?';
+    const who = document.createElement('strong');
+    const what = document.createElement('span');
+    if (d && d.role === 'mafia') {
+      li.className = 'mafia';
+      who.textContent = '🕶️ 마피아 · ' + name;
+      what.textContent = '모두의 미션을 알고 몰래 방해하기';
+    } else {
+      who.textContent = name;
+      what.textContent = d ? MISSIONS[d.idx] : '?';
+    }
     li.append(who, what);
     ul.append(li);
   });
   ul.hidden = false;
 };
 $('reset').onclick = () => {
-  if (!confirm('다시 배정하면 모든 사람에게 새 링크를 보내야 해요. 이미 보낸 링크도 계속 열려서 미션이 겹칠 수 있어요. 정말 다시 할까요?')) return;
+  if (!confirm('다시 배정하면 마피아도 새로 정해지고, 모든 사람에게 새 링크를 보내야 해요. 이미 보낸 링크도 계속 열려서 미션이 겹칠 수 있어요. 정말 다시 할까요?')) return;
   state = null;
   clearStore();
   show('setup');
@@ -266,12 +329,32 @@ $('reset').onclick = () => {
 /* ---------- 참가자: 미션 확인 ---------- */
 $('open').onclick = () => {
   if (!mine) return;
-  $('missionText').textContent = MISSIONS[mine.idx];
+  const mafia = mine.role === 'mafia';
+  $('card').classList.toggle('mafia', mafia);
+  $('missionWho').textContent = mine.name + (mafia ? '님의 정체' : '님의 미션');
+  $('missionText').textContent = mafia ? '당신은 마피아입니다 🕶️' : MISSIONS[mine.idx];
+
+  const ul = $('targetList');
+  ul.textContent = '';
+  if (mafia) {
+    mine.targets.forEach(t => {
+      const li = document.createElement('li');
+      const who = document.createElement('strong'); who.textContent = t.name;
+      const what = document.createElement('span'); what.textContent = MISSIONS[t.idx];
+      li.append(who, what);
+      ul.append(li);
+    });
+  }
+  $('targets').hidden = !mafia;
+  $('noteMafia').hidden = !mafia;
+  $('noteCitizen').hidden = mafia;
   show('mission');
 };
 function hideMission() {
   if (!$('mission').hidden) {
     $('missionText').textContent = '';
+    $('targetList').textContent = '';
+    $('card').classList.remove('mafia');
     show('cover');
   }
 }
@@ -290,7 +373,6 @@ function route() {
   mine = decodeToken(token);
   if (!mine) return show('invalid');
   $('coverName').textContent = mine.name;
-  $('missionName').textContent = mine.name;
   show('cover');
 }
 for (let i = 0; i < DEFAULT_PEOPLE; i++) addNameRow();
